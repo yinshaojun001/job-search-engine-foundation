@@ -40,6 +40,13 @@ def read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
+def read_csv(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
 def write_csv(path: Path, rows: list[dict]) -> None:
     ensure_parent(path)
     if not rows:
