@@ -16,3 +16,6 @@ projects/
 
 # Batch/debug byproducts
 *.log
+
+# Local git worktrees
+.worktrees/
