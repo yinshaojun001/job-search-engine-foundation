@@ -110,6 +110,63 @@ python3 -m src.run_analyze
 ```bash
 python3 -m src.run_collect --help
 python3 -m src.run_analyze --help
+python3 -m src.run_review --help
+python3 -m src.run_suggest --help
+python3 -m src.run_aggregate --help
+```
+
+## 每日 CLI 工作流
+
+建议每天按下面顺序执行：
+
+### 1) 采集
+
+```bash
+python3 -m src.run_collect --keyword "AI Agent" --pages 2
+```
+
+### 2) 分析并生成高置信目标池
+
+```bash
+python3 -m src.run_analyze --input data/raw/<YYYY-MM-DD>/<batch-id>/jobs.jsonl
+```
+
+### 3) 生成并审核每日队列
+
+如果当天还没有 `queue.jsonl`，`run_review` 可以直接基于 `jobs.csv` 自动生成每日待审队列：
+
+```bash
+python3 -m src.run_review \
+  --queue data/review/<YYYY-MM-DD>/queue.jsonl \
+  --reviews data/review/<YYYY-MM-DD>/reviews.jsonl \
+  --processed data/processed/<YYYY-MM-DD>/<batch-id>/jobs.csv \
+  --batch-id <batch-id>
+```
+
+### 4) 生成规则建议与 review 摘要
+
+```bash
+python3 -m src.run_suggest \
+  --queue data/review/<YYYY-MM-DD>/queue.jsonl \
+  --reviews data/review/<YYYY-MM-DD>/reviews.jsonl \
+  --processed data/processed/<YYYY-MM-DD>/<batch-id>/jobs.csv \
+  --output data/review/<YYYY-MM-DD>/suggestions.json \
+  --report-output reports/daily/<YYYY-MM-DD>/<batch-id>-review-summary.md \
+  --batch-id <batch-id>
+```
+
+### 5) 更新长期汇总视图并输出每日技能信号报告
+
+```bash
+python3 -m src.run_aggregate \
+  --processed data/processed/<YYYY-MM-DD>/<batch-id>/jobs.csv \
+  --high-confidence data/processed/<YYYY-MM-DD>/<batch-id>/high_confidence.jsonl \
+  --skill-signals data/processed/<YYYY-MM-DD>/<batch-id>/skill_signals.json \
+  --reviews data/review/<YYYY-MM-DD>/reviews.jsonl \
+  --aggregate-dir data/aggregate \
+  --report-output reports/daily/<YYYY-MM-DD>/<batch-id>-skill-signal.md \
+  --batch-id <batch-id> \
+  --run-date <YYYY-MM-DD>
 ```
 
 ## 已知限制
