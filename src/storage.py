@@ -15,6 +15,13 @@ def append_jsonl(path: Path, payload: dict) -> None:
         handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    ensure_parent(path)
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def write_json(path: Path, payload: dict) -> None:
     ensure_parent(path)
     with path.open("w", encoding="utf-8") as handle:

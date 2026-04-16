@@ -42,6 +42,26 @@ class AnalyzerTests(unittest.TestCase):
         self.assertIn("学习建议", report)
         self.assertIn("代表性岗位摘录", report)
 
+    def test_render_report_contains_confidence_summary(self) -> None:
+        strong = make_record("1", "甲", "u1")
+        weak = RawJobRecord(
+            job_id="2",
+            keyword="AI Agent",
+            city="北京",
+            job_title="AI Agent 战略顾问",
+            company_name="乙",
+            salary_text="30-50K",
+            experience_text="3-5年",
+            education_text="本科",
+            job_url="u2",
+            description_text="负责 AI Agent 战略规划、行业洞察与方案宣讲。",
+        )
+
+        report = render_report(parse_jobs([strong, weak]))
+        self.assertIn("高置信目标池", report)
+        self.assertIn("置信度分布", report)
+        self.assertIn("高置信技能信号", report)
+
     def test_render_roadmap_contains_learning_phases(self) -> None:
         roadmap = render_roadmap(parse_jobs([make_record("1", "甲", "u1")]))
         self.assertIn("入门", roadmap)

@@ -66,10 +66,14 @@ python3 -m src.run_analyze
 
 - legacy 输入 `data/raw/jobs.jsonl` 时：
   - `data/processed/jobs.csv`
+  - `data/processed/high_confidence.jsonl`
+  - `data/processed/skill_signals.json`
   - `reports/aiagent_beijing_learning_report.md`
 - batch 输入 `data/raw/<YYYY-MM-DD>/<batch-id>/jobs.jsonl` 时默认输出到：
 - `data/processed/<YYYY-MM-DD>/<batch-id>/jobs.csv`
   - `data/processed/<YYYY-MM-DD>/<batch-id>/jobs_scored.csv`
+  - `data/processed/<YYYY-MM-DD>/<batch-id>/high_confidence.jsonl`
+  - `data/processed/<YYYY-MM-DD>/<batch-id>/skill_signals.json`
   - `data/processed/<YYYY-MM-DD>/<batch-id>/quality.analyze.json`
   - `reports/daily/<YYYY-MM-DD>/<batch-id>-summary.md`
   - `reports/daily/<YYYY-MM-DD>/<batch-id>-roadmap.md`
@@ -84,6 +88,22 @@ python3 -m src.run_analyze
 - `education_level`
 - `company_stage`
 - `company_size`
+
+分析结果里现在还会补充高置信目标池相关字段：
+
+- `title_score`
+- `jd_signal_score`
+- `confidence_engineering_score`
+- `penalty_score`
+- `confidence_total_score`
+- `confidence_level`
+- `confidence_reasons`
+
+其中：
+
+- `high_confidence.jsonl` 只保留 `confidence_level=high` 的样本；
+- `skill_signals.json` 用于沉淀每天的技能信号摘要，便于后续做技能组合分析；
+- Markdown 报告会新增高置信目标池规模、置信度分布、以及高置信技能信号摘要。
 
 ## 可调参数
 
