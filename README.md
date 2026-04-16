@@ -31,6 +31,7 @@ python -m playwright install chromium
 make test
 make analyze INPUT=data/raw/jobs.jsonl
 make collect KEYWORD="AI Agent" PAGES=1
+python3 -m src.run_diff --previous path/to/prev/jobs.jsonl --current path/to/current/jobs.jsonl --output reports/diff.md
 ```
 
 ## 采集
@@ -68,6 +69,7 @@ python3 -m src.run_analyze
   - `reports/aiagent_beijing_learning_report.md`
 - batch 输入 `data/raw/<YYYY-MM-DD>/<batch-id>/jobs.jsonl` 时默认输出到：
 - `data/processed/<YYYY-MM-DD>/<batch-id>/jobs.csv`
+  - `data/processed/<YYYY-MM-DD>/<batch-id>/jobs_scored.csv`
   - `data/processed/<YYYY-MM-DD>/<batch-id>/quality.analyze.json`
   - `reports/daily/<YYYY-MM-DD>/<batch-id>-summary.md`
   - `reports/daily/<YYYY-MM-DD>/<batch-id>-roadmap.md`

@@ -7,6 +7,7 @@ from .analyzer import parse_jobs, render_report, render_roadmap
 from .config import PROCESSED_CSV_PATH, RAW_JOBS_PATH, REPORT_PATH
 from .quality import build_analyze_quality
 from .run_context import infer_batch_outputs
+from .scoring import rank_jobs
 from .schemas import RawJobRecord
 from .storage import read_jsonl, write_csv, write_json
 
@@ -45,18 +46,21 @@ def main() -> int:
 
     raw_records = [RawJobRecord.from_dict(item) for item in read_jsonl(input_path)]
     parsed_records = parse_jobs(raw_records)
-    write_csv(
-        csv_output,
-        rows := [
-            {
-                **record.to_dict(),
-                "matched_keywords": " | ".join(record.matched_keywords),
-                "skill_terms": " | ".join(record.skill_terms),
-                "categories": " | ".join(record.categories),
-            }
-            for record in parsed_records
-        ],
-    )
+    ranked_jobs = rank_jobs(parsed_records)
+    score_map = {item["record"].job_id: item for item in ranked_jobs}
+    rows = [
+        {
+            **record.to_dict(),
+            "matched_keywords": " | ".join(record.matched_keywords),
+            "skill_terms": " | ".join(record.skill_terms),
+            "categories": " | ".join(record.categories),
+            **score_map[record.job_id]["score"],
+            "score_explanation": " | ".join(score_map[record.job_id]["explanation"]),
+        }
+        for record in parsed_records
+    ]
+    write_csv(csv_output, rows)
+    write_csv(csv_output.parent / "jobs_scored.csv", rows)
     report_output.parent.mkdir(parents=True, exist_ok=True)
     report_output.write_text(render_report(parsed_records), encoding="utf-8")
     roadmap_output.parent.mkdir(parents=True, exist_ok=True)
@@ -64,7 +68,7 @@ def main() -> int:
     write_json(csv_output.parent / "quality.analyze.json", build_analyze_quality(rows))
     print(
         f"analyze finished: parsed={len(parsed_records)} csv={csv_output} "
-        f"report={report_output} roadmap={roadmap_output}"
+        f"scored_csv={csv_output.parent / 'jobs_scored.csv'} report={report_output} roadmap={roadmap_output}"
     )
     return 0
 
