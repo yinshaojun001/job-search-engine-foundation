@@ -4,7 +4,9 @@ from collections import Counter
 from dataclasses import replace
 from datetime import datetime
 
+from .confidence import build_skill_signal_summary
 from .parser import parse_raw_job
+from .scoring import rank_jobs
 from .schemas import ParsedJobRecord, RawJobRecord, make_fallback_key
 
 
@@ -96,11 +98,14 @@ def _representative_quotes(records: list[ParsedJobRecord]) -> dict[str, list[str
     return examples
 
 
-def render_report(records: list[ParsedJobRecord]) -> str:
+def render_report(records: list[ParsedJobRecord], skill_summary: dict | None = None) -> str:
     term_counts = count_skill_terms(records)
     category_counts = count_categories(records)
     recommendations = learning_recommendations(category_counts)
     examples = _representative_quotes(records)
+    ranked_jobs = rank_jobs(records)
+    skill_summary = skill_summary or build_skill_signal_summary(records)
+    confidence_distribution = skill_summary["confidence_distribution"]
     lines = [
         "# 北京 AI Agent 岗位学习方向报告",
         "",
@@ -114,6 +119,27 @@ def render_report(records: list[ParsedJobRecord]) -> str:
     for term, count in term_counts.most_common(15):
         lines.append(f"- {term}: {count}")
 
+    lines.extend(
+        [
+            "",
+            "## 高置信目标池",
+            "",
+            f"- 高置信样本数：{skill_summary['high_confidence_count']}",
+            "- 置信度分布："
+            f" high={confidence_distribution['high']} /"
+            f" medium={confidence_distribution['medium']} /"
+            f" low={confidence_distribution['low']}",
+            "",
+            "### 高置信技能信号 Top 10",
+            "",
+        ]
+    )
+    if skill_summary["high_confidence_top_skills"]:
+        for item in skill_summary["high_confidence_top_skills"][:10]:
+            lines.append(f"- {item['term']}: {item['count']}")
+    else:
+        lines.append("- 暂无高置信样本，等待后续批次积累。")
+
     lines.extend(["", "## 高频学习方向", ""])
     for category, count in category_counts.most_common():
         lines.append(f"- {category}: {count}")
@@ -121,6 +147,38 @@ def render_report(records: list[ParsedJobRecord]) -> str:
     lines.extend(["", "## 学习建议", ""])
     for item in recommendations:
         lines.append(f"- {item}")
+
+    lines.extend(["", "## 最值得优先关注的岗位 Top 10", ""])
+    for item in ranked_jobs[:10]:
+        record = item["record"]
+        score = item["score"]
+        lines.append(
+            f"- {record.job_title} / {record.company_name} / {record.salary_text} / 总分 {score['total_score']}"
+        )
+        for reason in item["explanation"][:3]:
+            lines.append(f"  - {reason}")
+
+    lines.extend(["", "## 高薪且工程要求明确的岗位", ""])
+    high_signal_jobs = [
+        item
+        for item in ranked_jobs
+        if item["score"]["salary_score"] >= 18 and item["score"]["engineering_score"] >= 14
+    ]
+    if high_signal_jobs:
+        for item in high_signal_jobs[:10]:
+            record = item["record"]
+            lines.append(f"- {record.job_title} / {record.company_name} / {record.salary_text}")
+    else:
+        lines.append("- 暂无明显的高薪高工程信号岗位")
+
+    lines.extend(["", "## 高频但可能偏概念堆砌的岗位", ""])
+    buzzword_jobs = [item for item in ranked_jobs if item["score"]["buzzword_penalty"] > 0]
+    if buzzword_jobs:
+        for item in buzzword_jobs[:10]:
+            record = item["record"]
+            lines.append(f"- {record.job_title} / {record.company_name} / {record.salary_text}")
+    else:
+        lines.append("- 暂无明显偏概念堆砌的岗位")
 
     lines.extend(["", "## 代表性岗位摘录", ""])
     for category, snippets in examples.items():

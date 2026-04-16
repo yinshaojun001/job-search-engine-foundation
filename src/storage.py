@@ -15,6 +15,13 @@ def append_jsonl(path: Path, payload: dict) -> None:
         handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    ensure_parent(path)
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def write_json(path: Path, payload: dict) -> None:
     ensure_parent(path)
     with path.open("w", encoding="utf-8") as handle:
@@ -31,6 +38,13 @@ def read_jsonl(path: Path) -> list[dict]:
             if stripped:
                 rows.append(json.loads(stripped))
     return rows
+
+
+def read_csv(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
