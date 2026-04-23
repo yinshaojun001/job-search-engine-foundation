@@ -182,6 +182,12 @@ def render_bi_html(bi: BIAnalysis) -> str:
     scene_labels, scene_values = _counter_to_chart_data(bi.llm_application_scenarios, 10)
     form_labels, form_values = _counter_to_chart_data(bi.llm_product_forms, 10)
     val_labels, val_values = _counter_to_chart_data(bi.llm_core_values, 10)
+    
+    # Engineering Dimensions
+    orch_labels, orch_values = _counter_to_chart_data(bi.llm_orchestration, 10)
+    tool_labels, tool_values = _counter_to_chart_data(bi.llm_tool_integration, 10)
+    mem_labels, mem_values = _counter_to_chart_data(bi.llm_memory_storage, 10)
+    eval_labels, eval_values = _counter_to_chart_data(bi.llm_evaluation, 10)
 
     insights_html = _generate_insights(bi)
 
@@ -189,6 +195,10 @@ def render_bi_html(bi: BIAnalysis) -> str:
         _doughnut_chart("chartLLMScene", "🌟 LLM 提取：应用场景", scene_labels, scene_values),
         _multi_bar_chart("chartLLMForm", "📱 LLM 提取：产品形态", form_labels, form_values),
         _multi_bar_chart("chartLLMValue", "🎯 LLM 提取：核心价值痛点", val_labels, val_values),
+        _multi_bar_chart("chartLLMOrch", "🛠️ 工程化：模型编排与调度", orch_labels, orch_values),
+        _multi_bar_chart("chartLLMTool", "🔌 工程化：工具集成与生态", tool_labels, tool_values),
+        _multi_bar_chart("chartLLMMem", "💾 工程化：记忆与存储设计", mem_labels, mem_values),
+        _multi_bar_chart("chartLLMEval", "⚖️ 工程化：效果评测与监控", eval_labels, eval_values),
         _multi_bar_chart("chartSkills", "🔧 高频技能词 Top15", skill_labels, skill_values),
         _multi_bar_chart("chartFrameworks", "⚙️ Agent 框架生态（企业真实采用）", fw_labels, fw_values),
         _doughnut_chart("chartModels", "🤖 大模型生态分布", model_labels, model_values),
@@ -202,14 +212,18 @@ def render_bi_html(bi: BIAnalysis) -> str:
     ])
 
     macro_html = ""
-    if bi.macro_market_direction or bi.macro_product_suggestion:
+    if bi.macro_market_direction or bi.macro_product_suggestion or bi.macro_engineering_trends:
         macro_html = f"""
         <h2 class="section-title">🚀 团队 Agent 落地方向建议 (LLM 深度洞察)</h2>
         <div style="background: #1e1e2f; border-radius: 12px; padding: 24px; margin-bottom: 28px; line-height: 1.6; color: #ddd;">
             <h3 style="color: #4F8EF7; margin-bottom: 12px; font-size: 1.1rem;">📈 当前市场发展方向</h3>
             <p style="margin-bottom: 20px; white-space: pre-wrap;">{bi.macro_market_direction}</p>
             <h3 style="color: #43C59E; margin-bottom: 12px; font-size: 1.1rem;">🎯 团队产品建议 (我们应该做成什么样)</h3>
-            <p style="white-space: pre-wrap;">{bi.macro_product_suggestion}</p>
+            <p style="margin-bottom: 20px; white-space: pre-wrap;">{bi.macro_product_suggestion}</p>
+            <h3 style="color: #F7A24F; margin-bottom: 12px; font-size: 1.1rem;">🛠️ 工程化架构演进趋势</h3>
+            <p style="margin-bottom: 20px; white-space: pre-wrap;">{bi.macro_engineering_trends}</p>
+            <h3 style="color: #E05C5C; margin-bottom: 12px; font-size: 1.1rem;">💡 团队工程化落地建议</h3>
+            <p style="white-space: pre-wrap;">{bi.macro_engineering_suggestions}</p>
         </div>
         """
 

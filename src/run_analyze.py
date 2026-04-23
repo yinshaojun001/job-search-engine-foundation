@@ -89,6 +89,8 @@ def main() -> int:
     if macro_insights:
         bi_analysis.macro_market_direction = macro_insights.market_direction
         bi_analysis.macro_product_suggestion = macro_insights.product_suggestion
+        bi_analysis.macro_engineering_trends = getattr(macro_insights, "engineering_trends", "")
+        bi_analysis.macro_engineering_suggestions = getattr(macro_insights, "engineering_suggestions", "")
 
     bi_output.write_text(render_bi_html(bi_analysis), encoding="utf-8")
     print(

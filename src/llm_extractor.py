@@ -68,7 +68,11 @@ def extract_micro_labels(record: ParsedJobRecord) -> dict | None:
                 '  "application_scenario": "string (应用场景与行业分布，如：金融、医疗、电商客服、企业内部知识库、研发辅助等)",\n'
                 '  "product_form": "string (目标受众与产品形态，如：B端企业服务、C端效率工具、底层 API 服务等)",\n'
                 '  "tech_stack": ["string1", "string2"] (技术栈与工具链，如：LangChain, Dify, RAG, OpenAI, Llama 等),\n'
-                '  "core_value": "string (业务痛点与核心价值，如：降本增效、自动化客服响应、提升销售转化率等)"\n'
+                '  "core_value": "string (业务痛点与核心价值，如：降本增效、自动化客服响应、提升销售转化率等)",\n'
+                '  "orchestration": "string (模型编排与调度能力，如：多模型路由、单一基座直连、自建网关等)",\n'
+                '  "tool_integration": "string (工具集成与生态对接，如：API集成、ERP对接、RPA结合、沙盒环境等)",\n'
+                '  "memory_storage": "string (记忆与存储设计，如：向量数据库、知识图谱、长短时记忆等)",\n'
+                '  "evaluation": "string (效果评测与监控体系，如：LLM-as-a-Judge、人工评估、链路追踪等)"\n'
                 "}"
             )
             completion = client.chat.completions.create(
@@ -100,7 +104,7 @@ def extract_macro_insights(records: list[ParsedJobRecord]) -> LLMMacroInsights |
     summaries = []
     for r in records:
         if r.llm_labels:
-            summaries.append(f"- {r.job_title} ({r.company_name}): Scenario: {r.llm_labels.get('application_scenario')}, Form: {r.llm_labels.get('product_form')}, Pain Points: {r.llm_labels.get('core_value')}")
+            summaries.append(f"- {r.job_title}: Scenario: {r.llm_labels.get('application_scenario')}, Form: {r.llm_labels.get('product_form')}, Pain: {r.llm_labels.get('core_value')}, Orch: {r.llm_labels.get('orchestration')}, Tools: {r.llm_labels.get('tool_integration')}, Mem: {r.llm_labels.get('memory_storage')}, Eval: {r.llm_labels.get('evaluation')}")
     
     if not summaries:
         return None
@@ -128,7 +132,9 @@ def extract_macro_insights(records: list[ParsedJobRecord]) -> LLMMacroInsights |
                 "You MUST return ONLY a valid JSON object matching this schema, without any markdown formatting or markdown code blocks:\n"
                 "{\n"
                 '  "market_direction": "string (当前市场发展方向的详细总结，基于给定的岗位数据)",\n'
-                '  "product_suggestion": "string (团队 Agent 产品落地方向建议：如果团队要自己开发 Agent，应该做成什么样符合市场)"\n'
+                '  "product_suggestion": "string (团队 Agent 产品落地方向建议：如果团队要自己开发 Agent，应该做成什么样符合市场)",\n'
+                '  "engineering_trends": "string (工程化架构演进趋势：总结当前市场对生产级 Agent 的底层架构与工程化要求)",\n'
+                '  "engineering_suggestions": "string (团队工程化落地建议：在模型编排、工具集成、记忆存储和评测体系上的具体工程实践建议)"\n'
                 "}"
             )
             completion = client.chat.completions.create(

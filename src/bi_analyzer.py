@@ -193,9 +193,17 @@ class BIAnalysis:
     llm_product_forms: Counter[str] = field(default_factory=Counter)
     llm_core_values: Counter[str] = field(default_factory=Counter)
     
+    # --- Engineering Dimensions ---
+    llm_orchestration: Counter[str] = field(default_factory=Counter)
+    llm_tool_integration: Counter[str] = field(default_factory=Counter)
+    llm_memory_storage: Counter[str] = field(default_factory=Counter)
+    llm_evaluation: Counter[str] = field(default_factory=Counter)
+    
     # --- New LLM Macro Insights ---
     macro_market_direction: str = ""
     macro_product_suggestion: str = ""
+    macro_engineering_trends: str = ""
+    macro_engineering_suggestions: str = ""
 
 
 def _salary_bucket(record: ParsedJobRecord) -> str:
@@ -271,6 +279,18 @@ def run_bi_analysis(records: list[ParsedJobRecord]) -> BIAnalysis:
             
             val = rec.llm_labels.get("core_value")
             if val: result.llm_core_values[val] += 1
+            
+            orch = rec.llm_labels.get("orchestration")
+            if orch: result.llm_orchestration[orch] += 1
+            
+            tool = rec.llm_labels.get("tool_integration")
+            if tool: result.llm_tool_integration[tool] += 1
+            
+            mem = rec.llm_labels.get("memory_storage")
+            if mem: result.llm_memory_storage[mem] += 1
+            
+            evl = rec.llm_labels.get("evaluation")
+            if evl: result.llm_evaluation[evl] += 1
             
             for ts in rec.llm_labels.get("tech_stack", []):
                 result.skill_terms[ts] += 1 # Merge LLM tech stack into existing skill terms
