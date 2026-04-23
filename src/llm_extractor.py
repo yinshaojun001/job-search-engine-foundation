@@ -12,6 +12,9 @@ def _get_client() -> OpenAI | None:
     if not api_key or api_key == "your_openai_api_key_here":
         return None
     base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    # pydantic/openai 兼容性要求：如果 base_url 为空或 None，不要显式传递该参数
+    if not base_url:
+        return OpenAI(api_key=api_key)
     return OpenAI(api_key=api_key, base_url=base_url)
 
 def _load_cache() -> dict:
@@ -37,9 +40,10 @@ def extract_micro_labels(record: ParsedJobRecord) -> dict | None:
 
     text_to_analyze = f"Title: {record.job_title}\nCompany: {record.company_name}\nRequirements:\n{record.requirement_text}\nBonus:\n{record.bonus_text}"
     
+    model_micro = os.getenv("OPENAI_MODEL_MICRO", "gpt-4o-mini")
     try:
         completion = client.beta.chat.completions.parse(
-            model="gpt-4o-mini",
+            model=model_micro,
             messages=[
                 {"role": "system", "content": "You are an AI recruitment market analyst. Extract the structured information from the given AI Agent job description."},
                 {"role": "user", "content": text_to_analyze}
@@ -70,9 +74,10 @@ def extract_macro_insights(records: list[ParsedJobRecord]) -> LLMMacroInsights |
 
     prompt = "Analyze the following AI Agent job demands:\n" + "\n".join(summaries[:50]) # limit to 50 for context size
     
+    model_macro = os.getenv("OPENAI_MODEL_MACRO", "gpt-4o")
     try:
         completion = client.beta.chat.completions.parse(
-            model="gpt-4o",
+            model=model_macro,
             messages=[
                 {"role": "system", "content": "You are a senior AI product strategist. Based on the provided job data, summarize the market direction and provide actionable product suggestions for a team building an AI Agent."},
                 {"role": "user", "content": prompt}
