@@ -23,6 +23,7 @@ from .quality import build_collect_quality
 from .run_context import prepare_run_context, write_manifest
 from .schemas import CrawlError, extract_job_id
 from .storage import append_jsonl, read_jsonl, write_json
+from dotenv import load_dotenv
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,6 +71,7 @@ def _collect_seen_job_ids(raw_root: Path) -> set[str]:
 
 
 def main() -> int:
+    load_dotenv()
     args = build_parser().parse_args()
     keywords = args.keywords or DEFAULT_KEYWORDS
     run_started_at = datetime.now()
@@ -95,7 +97,11 @@ def main() -> int:
     )
     seen = _collect_seen_job_ids(DATA_RAW_DIR)
 
-    if args.browser_mode == "cdp":
+    import os
+
+    browser_mode = os.getenv("BOSS_BROWSER_MODE", args.browser_mode)
+    
+    if browser_mode == "cdp":
         browser = CdpProxyBossBrowser(
             base_url=args.base_url,
             proxy_url=args.cdp_proxy_url,
