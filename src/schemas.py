@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import re
+from pydantic import BaseModel, Field
 
 
 JOB_ID_PATTERNS = [
@@ -79,6 +80,7 @@ class ParsedJobRecord:
     education_level: str = ""
     company_stage: str = ""
     company_size: str = ""
+    llm_labels: dict | None = None  # To store the dict form of LLMMicroLabels
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -98,3 +100,13 @@ class CrawlError:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+class LLMMicroLabels(BaseModel):
+    application_scenario: str = Field(description="应用场景与行业分布，如：金融、医疗、电商客服、企业内部知识库、研发辅助等。")
+    product_form: str = Field(description="目标受众与产品形态，如：B端企业服务、C端效率工具、底层 API 服务等。")
+    tech_stack: list[str] = Field(description="技术栈与工具链，如：LangChain, Dify, RAG, OpenAI, Llama 等。")
+    core_value: str = Field(description="业务痛点与核心价值，如：降本增效、自动化客服响应、提升销售转化率等。")
+
+class LLMMacroInsights(BaseModel):
+    market_direction: str = Field(description="当前市场发展方向的详细总结，基于给定的岗位数据。")
+    product_suggestion: str = Field(description="团队 Agent 产品落地方向建议：如果团队要自己开发 Agent，应该做成什么样符合市场。")
