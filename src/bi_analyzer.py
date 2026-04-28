@@ -205,6 +205,13 @@ class BIAnalysis:
     macro_engineering_trends: str = ""
     macro_engineering_suggestions: str = ""
 
+    external_market_doing: str = ""
+    external_talent_profile: str = ""
+    external_engineering_takeaways: str = ""
+    external_top_signals: list[str] = field(default_factory=list)
+    external_queries: list[str] = field(default_factory=list)
+    external_research_status: str = ""
+
 
 def _salary_bucket(record: ParsedJobRecord) -> str:
     lo = record.salary_min_k

@@ -147,6 +147,18 @@ def _generate_insights(bi: BIAnalysis) -> str:
 def render_bi_html(bi: BIAnalysis) -> str:
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
 
+    external_insights_json = json.dumps(
+        {
+            "market_doing": bi.external_market_doing,
+            "talent_profile": bi.external_talent_profile,
+            "engineering_takeaways": bi.external_engineering_takeaways,
+            "top_signals": bi.external_top_signals,
+            "queries": bi.external_queries,
+            "research_status": bi.external_research_status,
+        },
+        ensure_ascii=False,
+    )
+
     # skill terms top15
     skill_labels, skill_values = _counter_to_chart_data(bi.skill_terms, 15)
     # frameworks top10
@@ -265,6 +277,7 @@ def render_bi_html(bi: BIAnalysis) -> str:
 </style>
 </head>
 <body>
+<script id="external-insights" type="application/json">{external_insights_json}</script>
 <h1>🤖 AI / Agent 工程师 招聘市场 BI 报表</h1>
 <p class="subtitle">数据来源：BOSS 直聘 北京 · 生成时间：{now} · 技术栈 → 能力模型 → 行业应用 → 市场趋势</p>
 
