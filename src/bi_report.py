@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 from collections import Counter
 from datetime import datetime
@@ -239,6 +240,42 @@ def render_bi_html(bi: BIAnalysis) -> str:
         </div>
         """
 
+    external_html = ""
+    if (
+        bi.external_research_status
+        or bi.external_queries
+        or bi.external_market_doing
+        or bi.external_talent_profile
+        or bi.external_engineering_takeaways
+        or bi.external_top_signals
+    ):
+        queries_html = ""
+        if bi.external_queries:
+            items = "".join(f"<li>{html.escape(q)}</li>" for q in bi.external_queries)
+            queries_html = f"<ul style=\"padding-left: 18px; color: #999; font-size: 0.82rem; line-height: 1.7;\">{items}</ul>"
+
+        signals_html = ""
+        if bi.external_top_signals:
+            items = "".join(f"<li>{html.escape(s)}</li>" for s in bi.external_top_signals[:12])
+            signals_html = f"<ul style=\"padding-left: 18px; color: #999; font-size: 0.82rem; line-height: 1.7;\">{items}</ul>"
+
+        external_html = f"""
+        <h2 class="section-title">🌐 外部风向（社区 / 开源 / 产品）</h2>
+        <div style="background: #1e1e2f; border-radius: 12px; padding: 24px; margin-bottom: 28px; line-height: 1.6; color: #ddd;">
+            <p style="color: #888; font-size: 0.82rem; margin-bottom: 12px;">status: {html.escape(bi.external_research_status or "n/a")}</p>
+            <h3 style="color: #60C8E8; margin-bottom: 10px; font-size: 1.0rem;">🔎 本次自动研究 queries</h3>
+            {queries_html}
+            <h3 style="color: #4F8EF7; margin: 14px 0 10px; font-size: 1.0rem;">📌 市场在做什么</h3>
+            <p style="white-space: pre-wrap; color: #ddd;">{html.escape(bi.external_market_doing or "")}</p>
+            <h3 style="color: #43C59E; margin: 14px 0 10px; font-size: 1.0rem;">🧑‍💻 市场需要什么样的人才</h3>
+            <p style="white-space: pre-wrap; color: #ddd;">{html.escape(bi.external_talent_profile or "")}</p>
+            <h3 style="color: #F7A24F; margin: 14px 0 10px; font-size: 1.0rem;">🛠️ 对我们 Agent 工程化的启发</h3>
+            <p style="white-space: pre-wrap; color: #ddd;">{html.escape(bi.external_engineering_takeaways or "")}</p>
+            <h3 style="color: #A78BFA; margin: 14px 0 10px; font-size: 1.0rem;">📎 Top 外部信号</h3>
+            {signals_html}
+        </div>
+        """
+
     return f"""<!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -290,6 +327,7 @@ def render_bi_html(bi: BIAnalysis) -> str:
   <div class="kpi"><div class="val">{bi.skill_terms.get("Python", 0)}</div><div class="lbl">要求 Python 的岗位数</div></div>
 </div>
 
+{external_html}
 {macro_html}
 <h2 class="section-title">💡 市场洞察摘要</h2>
 <div class="insights-grid">

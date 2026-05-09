@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from openai import OpenAI
 
-from .schemas import LLMMicroLabels, LLMMacroInsights, ParsedJobRecord
+from .schemas import ExternalInsights, LLMMicroLabels, LLMMacroInsights, ParsedJobRecord
 
 CACHE_FILE = Path("data/llm_cache.json")
 
@@ -153,4 +153,66 @@ def extract_macro_insights(records: list[ParsedJobRecord]) -> LLMMacroInsights |
             
     except Exception as e:
         print(f"LLM macro extraction failed: {e}")
+        return None
+
+
+def extract_external_insights(raw_texts: list[str], queries: list[str]) -> ExternalInsights | None:
+    client = _get_client()
+    if not client:
+        return None
+
+    merged = "\n\n".join([t for t in raw_texts if t]).strip()
+    if not merged:
+        return None
+
+    merged = merged[:40000]
+    model_macro = os.getenv("OPENAI_MODEL_MACRO", "gpt-4o")
+    is_openai = "gpt-" in model_macro.lower() or "o1-" in model_macro.lower() or "o3-" in model_macro.lower()
+    try:
+        if is_openai:
+            completion = client.beta.chat.completions.parse(
+                model=model_macro,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a senior AI agent engineering analyst. "
+                            "Given community and open-source research text, produce actionable structured insights."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": f"Queries:\n{queries}\n\nRaw research:\n{merged}",
+                    },
+                ],
+                response_format=ExternalInsights,
+            )
+            return completion.choices[0].message.parsed
+
+        system_prompt = (
+            "You are a senior AI agent engineering analyst. "
+            "Given community and open-source research text, produce actionable structured insights for agent engineering. "
+            "You MUST return ONLY a valid JSON object matching this schema, without any markdown formatting or markdown code blocks:\n"
+            "{\n"
+            '  "market_doing": "string",\n'
+            '  "talent_profile": "string",\n'
+            '  "engineering_takeaways": "string",\n'
+            '  "top_signals": ["string1", "string2"]\n'
+            "}\n"
+        )
+        completion = client.chat.completions.create(
+            model=model_macro,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"Queries:\n{queries}\n\nRaw research:\n{merged}"},
+            ],
+            response_format={"type": "json_object"},
+        )
+        content = completion.choices[0].message.content
+        if not content:
+            raise ValueError("Empty response from LLM")
+        data = json.loads(content)
+        return ExternalInsights(**data)
+    except Exception as e:
+        print(f"LLM external insights failed: {e}")
         return None

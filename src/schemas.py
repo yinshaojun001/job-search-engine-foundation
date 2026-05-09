@@ -153,3 +153,10 @@ class LLMMacroInsights(BaseModel):
     # --- Engineering Dimensions ---
     engineering_trends: str = Field(default="", description="工程化架构演进趋势：总结当前市场对生产级 Agent 的底层架构与工程化要求。")
     engineering_suggestions: str = Field(default="", description="团队工程化落地建议：在模型编排、工具集成、记忆存储和评测体系上的具体工程实践建议。")
+
+
+class ExternalInsights(BaseModel):
+    market_doing: str = Field(description="市场在做什么产品/能力模块。")
+    talent_profile: str = Field(description="市场需要什么样的人才（工程能力画像）。")
+    engineering_takeaways: str = Field(description="对团队 Agent 工程化落地的可执行建议，包含优先级。")
+    top_signals: list[str] = Field(default_factory=list, description="外部信号点（热点能力/风险事件/关键趋势）。")
