@@ -16,3 +16,13 @@ projects/
 
 # Batch/debug byproducts
 *.log
+
+# Environment variable files (may contain secrets)
+.env
+.env.*
+
+# Tool-generated directories
+.chrome-cdp-profile/
+.codegraph/
+.projectbrain/
+.worktrees/
