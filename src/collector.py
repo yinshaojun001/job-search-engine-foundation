@@ -105,13 +105,7 @@ class BossCollector:
                                 time=self._now(),
                             )
                             self._write_error_artifact(error=error, job_id=job_id)
-                            yield CrawlError(
-                                keyword=keyword,
-                                job_url=job_url,
-                                stage="detail",
-                                error=str(exc),
-                                time=self._now(),
-                            )
+                            yield error
 
                         if fetched_for_keyword >= max_jobs_per_keyword:
                             break

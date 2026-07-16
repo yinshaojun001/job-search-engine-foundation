@@ -9,6 +9,10 @@ import re
 from .analyzer import parse_jobs, render_report, render_roadmap
 from .bi_analyzer import run_bi_analysis
 from .bi_report import render_bi_html
+from .market_report import render_market_html
+from .product_map import build_company_profiles, enrich_with_llm, render_product_map_html
+from .market_insight import generate_section_insights, render_insight_html
+from .job_structure import render_job_structure_html
 from .config import DATA_RAW_DIR, PROCESSED_CSV_PATH, RAW_JOBS_PATH, REPORT_PATH
 from .external_research import load_or_run_external_research
 from .quality import build_analyze_quality
@@ -33,6 +37,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--bi-output",
         default="reports/bi_dashboard.html",
         help="output BI HTML dashboard path",
+    )
+    parser.add_argument(
+        "--market-output",
+        default="reports/ai_market_report.html",
+        help="output AI market landscape HTML report path",
     )
     return parser
 
@@ -101,6 +110,7 @@ def main() -> int:
     report_output = Path(args.report_output)
     roadmap_output = Path(args.roadmap_output)
     bi_output = Path(args.bi_output)
+    market_output = Path(args.market_output)
     default_csv_output = Path(build_parser().get_default("csv_output"))
     default_report_output = Path(build_parser().get_default("report_output"))
     default_roadmap_output = Path(build_parser().get_default("roadmap_output"))
@@ -179,9 +189,32 @@ def main() -> int:
                 bi_analysis.external_top_signals = external.top_signals
 
     bi_output.write_text(render_bi_html(bi_analysis), encoding="utf-8")
+    market_output.parent.mkdir(parents=True, exist_ok=True)
+    market_output.write_text(render_market_html(bi_analysis), encoding="utf-8")
+
+    # 产品图谱
+    product_map_output = bi_output.parent / "ai_product_map.html"
+    print("Building company profiles...")
+    profiles = build_company_profiles(parsed_records)
+    print(f"Enriching {min(80, len(profiles))} companies with LLM...")
+    profiles = enrich_with_llm(profiles, top_n=80)
+    product_map_output.write_text(render_product_map_html(profiles), encoding="utf-8")
+
+    # 市场深度洞察
+    insight_output = bi_output.parent / "ai_market_insight.html"
+    print("Generating market insight with DeepSeek...")
+    insight_output.write_text(render_insight_html(parsed_records, bi_analysis, raw_records), encoding="utf-8")
+
+    # 岗位结构分析
+    job_structure_output = bi_output.parent / "ai_job_career_map.html"
+    print("Generating job structure report...")
+    job_structure_output.write_text(render_job_structure_html(parsed_records), encoding="utf-8")
+
     print(
         f"analyze finished: parsed={len(parsed_records)} csv={csv_output} "
-        f"report={report_output} roadmap={roadmap_output} bi={bi_output}"
+        f"report={report_output} roadmap={roadmap_output} bi={bi_output} "
+        f"market={market_output} product_map={product_map_output} insight={insight_output} "
+        f"job_structure={job_structure_output}"
     )
     return 0
 

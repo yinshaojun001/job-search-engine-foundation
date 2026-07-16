@@ -9,6 +9,7 @@ DEFAULT_WAIT_SECONDS = 1.0
 DEFAULT_USER_DATA_DIR = Path(".boss_profile")
 
 DEFAULT_KEYWORDS = [
+    # AI Agent / 工程类
     "AI Agent",
     "agent",
     "智能体",
@@ -22,6 +23,35 @@ DEFAULT_KEYWORDS = [
     "Dify",
     "Coze",
     "MCP",
+    # AI 产品经理 / 产品方向
+    "AI产品经理",
+    "AI产品",
+    "大模型产品经理",
+    "智能体产品",
+    "AIGC产品",
+    # 基模 / 模型公司
+    "MiniMax",
+    "Kimi",
+    "豆包",
+    "通义",
+    "DeepSeek",
+    "文心",
+    # AI 平台 / 开发工具
+    "扣子",
+    "百炼",
+    "ModelScope",
+    "AI平台",
+    # 垂类应用
+    "AI客服",
+    "AI销售",
+    "AI助手",
+    "AI写作",
+    "AI编程",
+    "AI教育",
+    "AI医疗",
+    "AI金融",
+    "数字人",
+    "AI营销",
 ]
 
 FOCUS_KEYWORDS = [
@@ -38,6 +68,26 @@ FOCUS_KEYWORDS = [
     "Dify",
     "Coze",
     "MCP",
+    "AI产品经理",
+    "AI产品",
+    "大模型产品经理",
+]
+
+# 市场分析专用关键词（用于 AI 市场全景报表）
+MARKET_ANALYSIS_KEYWORDS = [
+    # 工程类
+    "AI Agent", "agent开发", "智能体开发", "LLM工程师", "大模型应用开发",
+    "RAG工程师", "LangChain", "LangGraph", "AutoGen", "Dify", "Coze", "MCP",
+    # 产品类
+    "AI产品经理", "AI产品", "大模型产品经理", "智能体产品经理", "AIGC产品经理",
+    # 基模公司
+    "MiniMax", "Kimi", "豆包", "通义千问", "DeepSeek", "文心一言",
+    "零一万物", "月之暗面", "阶跃星辰", "百川智能", "Mistral",
+    # 平台工具
+    "Dify", "Coze", "扣子", "百炼", "ModelScope", "字节AI",
+    # 垂类应用
+    "AI客服", "AI营销", "AI编程助手", "AI教育", "AI医疗", "数字人",
+    "AI写作", "AI搜索", "AI助手", "Voice Agent", "情感陪伴",
 ]
 
 DATA_RAW_DIR = Path("data/raw")

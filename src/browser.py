@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import random
 import re
 import time
 from typing import Any
@@ -16,6 +17,86 @@ def _clean_text(value: str | None) -> str:
     if not value:
         return ""
     return re.sub(r"\n{3,}", "\n\n", value.replace("\r", "")).strip()
+
+
+_JOB_DETAIL_JS = """
+(() => {
+  const text = el => (el && (el.innerText || el.textContent || '') || '').trim();
+  const firstText = selectors => {
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        const value = text(el);
+        if (value) return value;
+      }
+    }
+    return '';
+  };
+  const texts = selectors => {
+    const seen = new Set();
+    const values = [];
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        const value = text(el);
+        if (value && !seen.has(value)) {
+          seen.add(value);
+          values.push(value);
+        }
+      }
+    }
+    return values;
+  };
+  return {
+    job_title: firstText(['h1', '.job-name', '.job-title']),
+    company_name: firstText([
+      '.job-detail-company .company-name',
+      '.company-info h2',
+      '.company-info .company-name',
+      '.company-info a',
+      '.company-name'
+    ]),
+    salary_text: firstText(['.salary', '.job-salary', '.salary-box']),
+    description_text: firstText([
+      '.job-sec-text',
+      '.job-detail-section .text',
+      '.job-description',
+      '[class*="job-sec-text"]',
+      '[class*="detail-content"]'
+    ]),
+    company_text: firstText([
+      '.company-detail',
+      '.company-info-detail',
+      '.company-info',
+      '.job-detail-company'
+    ]),
+    job_tags: texts(['.tag-list li', '.job-labels li', '.job-tags span', '.job-card-tag']),
+    body_text: document.body ? (document.body.innerText || '') : '',
+    page_title: document.title
+  };
+})()
+"""
+
+_JOB_DETAIL_JS_STRINGIFIED = f"JSON.stringify({_JOB_DETAIL_JS.strip()})"
+
+_JOB_META_JS = """
+(() => {
+  const text = el => (el && (el.innerText || el.textContent || '') || '').trim();
+  const values = [];
+  document.querySelectorAll('.job-info li, .job-primary .info-primary p, .job-detail-head .info-primary *').forEach(el => {
+    const v = text(el);
+    if (v) values.push(v);
+  });
+  return values;
+})()
+"""
+
+_JOB_URLS_JS = """
+Array.from(document.querySelectorAll("a[href]"))
+  .map(el => el.href || el.getAttribute("href"))
+  .filter(Boolean)
+  .filter(href => href.includes("/job_detail/"))
+"""
+
+_JOB_URLS_JS_STRINGIFIED = f"JSON.stringify({_JOB_URLS_JS.strip()})"
 
 
 EXPERIENCE_PATTERNS = [
@@ -98,6 +179,18 @@ class BossBrowserBase:
     def get_debug_snapshot(self) -> dict[str, str]:
         return {}
 
+    def _random_wait(self) -> None:
+        time.sleep(self.wait_seconds + random.uniform(0.3, 1.5))
+
+    def _check_page_valid(self, job_title: str, body_text: str) -> None:
+        captcha_signals = ["验证", "安全验证", "请完成验证", "滑动验证", "captcha"]
+        lower_body = body_text[:500].lower()
+        for signal in captcha_signals:
+            if signal in lower_body:
+                raise RuntimeError(f"检测到验证码页面 (signal: {signal})")
+        if not job_title and len(body_text) < 100:
+            raise RuntimeError("页面内容异常：标题为空且正文过短，可能 session 已过期")
+
 
 class PlaywrightBossBrowser(BossBrowserBase):
     def __init__(
@@ -175,11 +268,11 @@ class PlaywrightBossBrowser(BossBrowserBase):
 
     def fetch_job_urls(self, *, keyword: str, city_code: str, page_index: int) -> list[str]:
         search_url = self.build_search_url(keyword=keyword, city_code=city_code, page_index=page_index)
-        self.page.goto(search_url, wait_until="domcontentloaded")
-        time.sleep(self.wait_seconds)
+        self.page.goto(search_url, wait_until="networkidle")
+        self._random_wait()
         last_error: Exception | None = None
         hrefs: list[str] = []
-        for _ in range(3):
+        for attempt in range(3):
             try:
                 hrefs = self.page.eval_on_selector_all(
                     "a[href]",
@@ -195,7 +288,7 @@ class PlaywrightBossBrowser(BossBrowserBase):
                 message = str(exc)
                 if "Execution context was destroyed" not in message:
                     break
-                time.sleep(self.wait_seconds)
+                time.sleep(self.wait_seconds * (2 ** attempt))
         if last_error is not None:
             raise last_error
         unique: list[str] = []
@@ -207,62 +300,34 @@ class PlaywrightBossBrowser(BossBrowserBase):
                 unique.append(absolute)
         return unique
 
-    def _text_first(self, selectors: list[str]) -> str:
-        for selector in selectors:
-            try:
-                locator = self.page.locator(selector).first
-                if locator.count() == 0:
-                    continue
-                text = locator.inner_text(timeout=2_000)
-                cleaned = _clean_text(text)
-                if cleaned:
-                    return cleaned
-            except Exception:
-                continue
-        return ""
-
-    def _texts(self, selectors: list[str]) -> list[str]:
-        values: list[str] = []
-        for selector in selectors:
-            try:
-                locator = self.page.locator(selector)
-                count = locator.count()
-                for idx in range(count):
-                    text = _clean_text(locator.nth(idx).inner_text(timeout=1_000))
-                    if text and text not in values:
-                        values.append(text)
-            except Exception:
-                continue
-        return values
-
     def fetch_job_detail(self, job_url: str) -> JobDetailPayload:
-        self.page.goto(job_url, wait_until="domcontentloaded")
-        time.sleep(self.wait_seconds)
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                return self._fetch_job_detail_once(job_url)
+            except Exception as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(self.wait_seconds * (2 ** attempt) + random.uniform(0.5, 2.0))
+        raise last_error  # type: ignore[misc]
 
-        body_text = _clean_text(self.page.text_content("body"))
-        job_title = self._text_first([".job-name", ".job-title", "h1"])
-        company_name = self._text_first([".company-name", ".company-info a", ".company-info h2"])
-        salary_text = self._text_first([".salary", ".job-salary", ".salary-box"])
-        description_text = self._text_first(
-            [
-                ".job-sec-text",
-                ".job-detail-section .text",
-                ".job-description",
-                "[class*='job-sec-text']",
-                "[class*='detail-content']",
-            ]
-        )
-        company_text = self._text_first(
-            [
-                ".company-detail",
-                ".company-info-detail",
-                "[class*='company-detail']",
-            ]
-        )
-        job_tags = self._texts([".tag-list li", ".job-labels li", ".job-tags span", ".job-card-tag"])
+    def _fetch_job_detail_once(self, job_url: str) -> JobDetailPayload:
+        self.page.goto(job_url, wait_until="domcontentloaded")
+        self._random_wait()
+
+        detail = self.page.evaluate(_JOB_DETAIL_JS)
+        body_text = _clean_text(detail.get("body_text"))
+        job_title = _clean_text(detail.get("job_title"))
+        company_name = self._normalize_company_name(
+            detail.get("company_name", "")
+        ) or self._extract_company_from_title(detail.get("page_title", ""))
+        salary_text = _clean_text(detail.get("salary_text")) or self._extract_salary_from_body(body_text)
+        description_text = _clean_text(detail.get("description_text")) or body_text
+
+        self._check_page_valid(job_title, body_text)
 
         meta_text = " ".join(
-            self._texts([".job-info li", ".job-primary .info-primary p", ".job-detail-head .info-primary *"])
+            self.page.evaluate(_JOB_META_JS)
         )
         experience_text = self._extract_by_patterns(meta_text or body_text, EXPERIENCE_PATTERNS)
         education_text = self._extract_by_patterns(meta_text or body_text, EDUCATION_PATTERNS)
@@ -270,12 +335,12 @@ class PlaywrightBossBrowser(BossBrowserBase):
         return JobDetailPayload(
             job_title=job_title or self._extract_title_from_body(body_text),
             company_name=company_name,
-            salary_text=salary_text or self._extract_salary_from_body(body_text),
+            salary_text=salary_text,
             experience_text=experience_text,
             education_text=education_text,
-            job_tags=job_tags,
-            description_text=description_text or body_text,
-            company_text=company_text,
+            job_tags=[_clean_text(item) for item in detail.get("job_tags", []) if _clean_text(item)],
+            description_text=description_text,
+            company_text=_clean_text(detail.get("company_text")),
         )
 
     def get_debug_snapshot(self) -> dict[str, str]:
@@ -287,6 +352,323 @@ class PlaywrightBossBrowser(BossBrowserBase):
             body_text = ""
         try:
             page_title = _clean_text(self._page.title())
+        except Exception:
+            page_title = ""
+        return {
+            "page_title": page_title,
+            "body_text": body_text,
+            "header_excerpt": self._header_excerpt(body_text),
+        }
+
+
+class PlaywrightCdpBrowser(BossBrowserBase):
+    """Connect to an already-running Chrome via raw CDP WebSocket (no Playwright).
+
+    Uses the same protocol as Chrome DevTools — undetectable by anti-automation.
+    Reuses an existing tab to preserve the user's login session.
+    """
+
+    def __init__(
+        self,
+        *,
+        cdp_url: str = "http://127.0.0.1:9222",
+        base_url: str = DEFAULT_BASE_URL,
+        wait_seconds: float = 1.0,
+        timeout_ms: int = 15_000,
+    ) -> None:
+        super().__init__(base_url=base_url, wait_seconds=wait_seconds, timeout_ms=timeout_ms)
+        self.cdp_url = cdp_url
+        self._ws = None
+        self._msg_id = 0
+
+    def _get_tabs(self) -> list[dict]:
+        import socket
+        from urllib.parse import urlparse
+        parsed = urlparse(self.cdp_url)
+        host = parsed.hostname
+        port = parsed.port or 80
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(5)
+        addrs = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        sock.connect(addrs[0][4])
+        sock.sendall(f"GET /json/list HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n".encode())
+        data = b""
+        while True:
+            try:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+            except socket.timeout:
+                break
+        sock.close()
+        body = data.split(b"\r\n\r\n", 1)[1]
+        return json.loads(body)
+
+    def open(self) -> None:
+        import socket as _socket
+        import struct as _struct
+        import os as _os
+        import base64 as _b64
+        from urllib.parse import urlparse
+
+        tabs = self._get_tabs()
+        target = None
+        for tab in tabs:
+            if tab.get("type") != "page":
+                continue
+            url = tab.get("url", "")
+            if "zhipin.com" in url and "socket-worker" not in url:
+                target = tab
+                break
+        if target is None:
+            for tab in tabs:
+                if tab.get("type") == "page" and tab.get("url") != "about:blank":
+                    target = tab
+                    break
+        if target is None:
+            for tab in tabs:
+                if tab.get("type") == "page":
+                    target = tab
+                    break
+        if target is None:
+            raise RuntimeError("No usable tab found in Chrome")
+
+        parsed = urlparse(self.cdp_url)
+        host = parsed.hostname
+        port = parsed.port or 80
+        ws_path = f"/devtools/page/{target['id']}"
+
+        sock = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        sock.settimeout(self.timeout_ms / 1000)
+        sock.connect((host, port))
+        key = _b64.b64encode(_os.urandom(16)).decode()
+        handshake = (
+            f"GET {ws_path} HTTP/1.1\r\n"
+            f"Host: {host}:{port}\r\n"
+            f"Upgrade: websocket\r\n"
+            f"Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            f"Sec-WebSocket-Version: 13\r\n"
+            f"\r\n"
+        )
+        sock.sendall(handshake.encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            resp += sock.recv(4096)
+        if b"101" not in resp.split(b"\r\n")[0]:
+            sock.close()
+            status_line = resp.split(b"\r\n")[0]
+            raise RuntimeError(f"WebSocket handshake failed: {status_line}")
+        self._ws = sock
+        self._msg_id = 0
+        self._send("Page.enable")
+
+    def close(self) -> None:
+        if self._ws is not None:
+            try:
+                self._ws.close()
+            except Exception:
+                pass
+            self._ws = None
+
+    def _ws_send_frame(self, data: bytes) -> None:
+        import struct, os
+        frame = bytearray()
+        frame.append(0x81)
+        mask_key = os.urandom(4)
+        length = len(data)
+        if length < 126:
+            frame.append(0x80 | length)
+        elif length < 65536:
+            frame.append(0x80 | 126)
+            frame.extend(struct.pack(">H", length))
+        else:
+            frame.append(0x80 | 127)
+            frame.extend(struct.pack(">Q", length))
+        frame.extend(mask_key)
+        frame.extend(bytes(b ^ mask_key[i % 4] for i, b in enumerate(data)))
+        self._ws.sendall(frame)
+
+    def _ws_recv_frame(self) -> str | None:
+        import struct
+        header = self._recv_exact(2)
+        if not header:
+            return None
+        opcode = header[0] & 0x0F
+        masked = (header[1] & 0x80) != 0
+        length = header[1] & 0x7F
+        if length == 126:
+            length = struct.unpack(">H", self._recv_exact(2))[0]
+        elif length == 127:
+            length = struct.unpack(">Q", self._recv_exact(8))[0]
+        if masked:
+            mask_key = self._recv_exact(4)
+        payload = self._recv_exact(length)
+        if masked:
+            payload = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+        if opcode == 0x01:
+            return payload.decode()
+        return None
+
+    def _recv_exact(self, n: int) -> bytes:
+        data = b""
+        while len(data) < n:
+            chunk = self._ws.recv(n - len(data))
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+    def _send(self, method: str, params: dict | None = None) -> dict:
+        self._msg_id += 1
+        msg = {"id": self._msg_id, "method": method}
+        if params:
+            msg["params"] = params
+        self._ws_send_frame(json.dumps(msg).encode())
+        while True:
+            frame = self._ws_recv_frame()
+            if frame is None:
+                continue
+            resp = json.loads(frame)
+            if resp.get("id") == self._msg_id:
+                if "error" in resp:
+                    raise RuntimeError(f"CDP error: {resp['error']}")
+                return resp.get("result", {})
+
+    def _navigate(self, url: str) -> None:
+        result = self._send("Page.navigate", {"url": url})
+        frame_id = result.get("frameId")
+        deadline = time.time() + self.timeout_ms / 1000
+        while time.time() < deadline:
+            try:
+                self._ws.settimeout(1.0)
+                frame = self._ws_recv_frame()
+                if frame is None:
+                    continue
+                msg = json.loads(frame)
+                if msg.get("method") == "Page.loadEventFired":
+                    break
+                if msg.get("method") == "Page.frameStoppedLoading":
+                    if msg.get("params", {}).get("frameId") == frame_id:
+                        break
+            except Exception:
+                break
+        self._ws.settimeout(self.timeout_ms / 1000)
+
+    def _evaluate(self, expression: str) -> Any:
+        result = self._send("Runtime.evaluate", {
+            "expression": expression,
+            "returnByValue": True,
+            "awaitPromise": False,
+        })
+        val = result.get("result", {})
+        if val.get("type") == "undefined":
+            return None
+        return val.get("value")
+
+    def _evaluate_async(self, expression: str) -> Any:
+        result = self._send("Runtime.evaluate", {
+            "expression": expression,
+            "returnByValue": True,
+            "awaitPromise": True,
+        })
+        val = result.get("result", {})
+        if val.get("type") == "undefined":
+            return None
+        return val.get("value")
+
+    def _wait_for_selector(self, selector: str, timeout_s: float = 8.0) -> bool:
+        js = f"""
+        new Promise((resolve) => {{
+            const el = document.querySelector({json.dumps(selector)});
+            if (el) {{ resolve(true); return; }}
+            const observer = new MutationObserver(() => {{
+                if (document.querySelector({json.dumps(selector)})) {{
+                    observer.disconnect();
+                    resolve(true);
+                }}
+            }});
+            observer.observe(document.body || document.documentElement, {{childList: true, subtree: true}});
+            setTimeout(() => {{ observer.disconnect(); resolve(false); }}, {int(timeout_s * 1000)});
+        }})
+        """
+        return self._evaluate_async(js) or False
+
+    def prompt_manual_login(self) -> None:
+        self._navigate(self.base_url)
+        print("已在 Chrome 中打开 BOSS 直聘。若未登录，请在该页完成登录；若已登录，直接回车继续。")
+        input("登录确认后按回车继续采集：")
+
+    def fetch_job_urls(self, *, keyword: str, city_code: str, page_index: int) -> list[str]:
+        search_url = self.build_search_url(keyword=keyword, city_code=city_code, page_index=page_index)
+        self._navigate(search_url)
+        self._random_wait()
+        self._wait_for_selector("a[href*='/job_detail/']", timeout_s=8.0)
+        hrefs = self._evaluate(_JOB_URLS_JS)
+        if not hrefs:
+            hrefs = []
+        unique: list[str] = []
+        seen: set[str] = set()
+        for href in hrefs:
+            absolute = urljoin(self.base_url, href)
+            if absolute not in seen:
+                seen.add(absolute)
+                unique.append(absolute)
+        return unique
+
+    def fetch_job_detail(self, job_url: str) -> JobDetailPayload:
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                return self._fetch_job_detail_once(job_url)
+            except Exception as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(self.wait_seconds * (2 ** attempt) + random.uniform(0.5, 2.0))
+        raise last_error  # type: ignore[misc]
+
+    def _fetch_job_detail_once(self, job_url: str) -> JobDetailPayload:
+        self._navigate(job_url)
+        self._random_wait()
+        raw = self._evaluate(_JOB_DETAIL_JS_STRINGIFIED)
+        detail = json.loads(raw) if raw else {}
+        body_text = _clean_text(detail.get("body_text"))
+        job_title = _clean_text(detail.get("job_title"))
+        company_name = self._normalize_company_name(detail.get("company_name", "")) or self._extract_company_from_title(
+            detail.get("page_title", "")
+        )
+        salary_text = _clean_text(detail.get("salary_text")) or self._extract_salary_from_body(body_text)
+        description_text = _clean_text(detail.get("description_text")) or body_text
+
+        self._check_page_valid(job_title, body_text)
+
+        raw_meta = self._evaluate(f"JSON.stringify({_JOB_META_JS.strip()})")
+        meta_items = json.loads(raw_meta) if raw_meta else []
+        meta_text = " ".join(meta_items)
+        experience_text = self._extract_by_patterns(meta_text or body_text, EXPERIENCE_PATTERNS)
+        education_text = self._extract_by_patterns(meta_text or body_text, EDUCATION_PATTERNS)
+
+        return JobDetailPayload(
+            job_title=job_title or self._extract_title_from_body(body_text),
+            company_name=company_name,
+            salary_text=salary_text,
+            experience_text=experience_text,
+            education_text=education_text,
+            job_tags=[_clean_text(item) for item in detail.get("job_tags", []) if _clean_text(item)],
+            description_text=description_text,
+            company_text=_clean_text(detail.get("company_text")),
+        )
+
+    def get_debug_snapshot(self) -> dict[str, str]:
+        if self._ws is None:
+            return {}
+        try:
+            body_text = _clean_text(self._evaluate("document.body ? document.body.innerText : ''") or "")
+        except Exception:
+            body_text = ""
+        try:
+            page_title = _clean_text(self._evaluate("document.title") or "")
         except Exception:
             page_title = ""
         return {
@@ -338,15 +720,10 @@ class CdpProxyBossBrowser(BossBrowserBase):
     def fetch_job_urls(self, *, keyword: str, city_code: str, page_index: int) -> list[str]:
         search_url = self.build_search_url(keyword=keyword, city_code=city_code, page_index=page_index)
         self._navigate(search_url)
-        time.sleep(self.wait_seconds)
+        self._random_wait()
         payload = self._post_json(
             f"/eval?target={self._require_target_id()}",
-            (
-                'JSON.stringify(Array.from(document.querySelectorAll("a[href]"))'
-                '.map(el => el.href || el.getAttribute("href"))'
-                '.filter(Boolean)'
-                '.filter(href => href.includes("/job_detail/")))'
-            ),
+            _JOB_URLS_JS_STRINGIFIED,
         )
         hrefs = json.loads(payload.get("value") or "[]")
 
@@ -360,65 +737,22 @@ class CdpProxyBossBrowser(BossBrowserBase):
         return unique
 
     def fetch_job_detail(self, job_url: str) -> JobDetailPayload:
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                return self._fetch_job_detail_once(job_url)
+            except Exception as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(self.wait_seconds * (2 ** attempt) + random.uniform(0.5, 2.0))
+        raise last_error  # type: ignore[misc]
+
+    def _fetch_job_detail_once(self, job_url: str) -> JobDetailPayload:
         self._navigate(job_url)
-        time.sleep(self.wait_seconds)
+        self._random_wait()
         payload = self._post_json(
             f"/eval?target={self._require_target_id()}",
-            """
-JSON.stringify((() => {
-  const text = el => (el && (el.innerText || el.textContent || '') || '').trim();
-  const firstText = selectors => {
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
-        const value = text(el);
-        if (value) return value;
-      }
-    }
-    return '';
-  };
-  const texts = selectors => {
-    const seen = new Set();
-    const values = [];
-    for (const selector of selectors) {
-      for (const el of document.querySelectorAll(selector)) {
-        const value = text(el);
-        if (value && !seen.has(value)) {
-          seen.add(value);
-          values.push(value);
-        }
-      }
-    }
-    return values;
-  };
-  return {
-    job_title: firstText(['h1', '.job-name', '.job-title']),
-    company_name: firstText([
-      '.job-detail-company .company-name',
-      '.company-info h2',
-      '.company-info .company-name',
-      '.company-info a',
-      '.company-name'
-    ]),
-    salary_text: firstText(['.salary', '.job-salary', '.salary-box']),
-    description_text: firstText([
-      '.job-sec-text',
-      '.job-detail-section .text',
-      '.job-description',
-      '[class*="job-sec-text"]',
-      '[class*="detail-content"]'
-    ]),
-    company_text: firstText([
-      '.company-detail',
-      '.company-info-detail',
-      '.company-info',
-      '.job-detail-company'
-    ]),
-    job_tags: texts(['.tag-list li', '.job-labels li', '.job-tags span', '.job-card-tag']),
-    body_text: document.body ? (document.body.innerText || '') : '',
-    page_title: document.title
-  };
-})())
-""".strip(),
+            _JOB_DETAIL_JS_STRINGIFIED,
         )
         detail = json.loads(payload.get("value") or "{}")
         body_text = _clean_text(detail.get("body_text"))
@@ -429,6 +763,8 @@ JSON.stringify((() => {
         )
         salary_text = _clean_text(detail.get("salary_text")) or self._extract_salary_from_body(body_text)
         description_text = _clean_text(detail.get("description_text")) or body_text
+
+        self._check_page_valid(job_title, body_text)
 
         return JobDetailPayload(
             job_title=job_title or self._extract_title_from_body(body_text),

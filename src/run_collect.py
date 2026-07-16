@@ -4,7 +4,7 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
-from .browser import CdpProxyBossBrowser, PlaywrightBossBrowser
+from .browser import CdpProxyBossBrowser, PlaywrightBossBrowser, PlaywrightCdpBrowser
 from .collector import BossCollector
 from .config import (
     BEIJING_CITY_CODE,
@@ -24,6 +24,8 @@ from .run_context import prepare_run_context, write_manifest
 from .schemas import CrawlError, extract_job_id
 from .storage import append_jsonl, read_jsonl, write_json
 from dotenv import load_dotenv
+
+SEEN_IDS_INDEX = DATA_RAW_DIR / "seen_ids.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,18 +57,27 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _collect_seen_job_ids(raw_root: Path) -> set[str]:
+    """Load seen IDs from index file, rebuilding from JSONL if index is stale."""
+    import json as _json
+
+    index_path = SEEN_IDS_INDEX
+    jsonl_files = sorted(raw_root.rglob("jobs.jsonl"))
+    latest_mtime = max((f.stat().st_mtime for f in jsonl_files), default=0)
+
+    if index_path.exists() and index_path.stat().st_mtime >= latest_mtime:
+        with open(index_path) as f:
+            return set(_json.load(f))
+
     job_ids: set[str] = set()
-    for path in sorted(raw_root.rglob("jobs.jsonl")):
+    for path in jsonl_files:
         for item in read_jsonl(path):
             job_url = item.get("job_url")
             if job_url:
                 job_ids.add(extract_job_id(job_url))
-    legacy_path = raw_root / "jobs.jsonl"
-    if legacy_path.exists():
-        for item in read_jsonl(legacy_path):
-            job_url = item.get("job_url")
-            if job_url:
-                job_ids.add(extract_job_id(job_url))
+
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(index_path, "w") as f:
+        _json.dump(sorted(job_ids), f)
     return job_ids
 
 
@@ -100,11 +111,12 @@ def main() -> int:
     import os
 
     browser_mode = os.getenv("BOSS_BROWSER_MODE", args.browser_mode)
-    
+
     if browser_mode == "cdp":
-        browser = CdpProxyBossBrowser(
+        cdp_url = os.getenv("BOSS_CHROME_CDP_URL", "http://127.0.0.1:9222")
+        browser = PlaywrightCdpBrowser(
             base_url=args.base_url,
-            proxy_url=args.cdp_proxy_url,
+            cdp_url=cdp_url,
             wait_seconds=args.wait_seconds,
         )
     else:
@@ -145,6 +157,17 @@ def main() -> int:
 
     quality_payload = build_collect_quality(saved_rows, error_rows)
     write_json(context.quality_path, quality_payload)
+
+    if saved_rows:
+        import json as _json
+        for row in saved_rows:
+            job_url = row.get("job_url")
+            if job_url:
+                seen.add(extract_job_id(job_url))
+        SEEN_IDS_INDEX.parent.mkdir(parents=True, exist_ok=True)
+        with open(SEEN_IDS_INDEX, "w") as f:
+            _json.dump(sorted(seen), f)
+
     coverage = quality_payload["field_coverage"]
     print(
         f"collect finished: batch={context.batch_id} saved={total_records} "
