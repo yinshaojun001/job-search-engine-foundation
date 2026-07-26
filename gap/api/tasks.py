@@ -29,7 +29,7 @@ CITY_CODES = {
 async def create_task(
     resume: UploadFile = File(...),
     keywords: str = Form(...),
-    city: str = Form(default="北京"),
+    city: str = Form(default="上海"),
     db: Session = Depends(get_db),
 ):
     if not resume.filename:

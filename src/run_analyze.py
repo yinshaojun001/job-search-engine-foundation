@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--report-output", default=str(REPORT_PATH), help="output Markdown report path")
     parser.add_argument(
         "--roadmap-output",
-        default="reports/aiagent_beijing_learning_roadmap.md",
+        default="reports/aiagent_shanghai_learning_roadmap.md",
         help="output Markdown roadmap path",
     )
     parser.add_argument(

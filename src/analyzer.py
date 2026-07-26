@@ -102,7 +102,7 @@ def render_report(records: list[ParsedJobRecord]) -> str:
     recommendations = learning_recommendations(category_counts)
     examples = _representative_quotes(records)
     lines = [
-        "# 北京 AI Agent 岗位学习方向报告",
+        "# 上海 AI Agent 岗位学习方向报告",
         "",
         f"- 生成时间：{datetime.now().isoformat(timespec='seconds')}",
         f"- 去重后岗位数：{len(records)}",
@@ -137,7 +137,7 @@ def render_roadmap(records: list[ParsedJobRecord]) -> str:
     term_counts = count_skill_terms(records)
     category_counts = count_categories(records)
     lines = [
-        "# 北京 AI Agent 技术岗学习 Roadmap",
+        "# 上海 AI Agent 技术岗学习 Roadmap",
         "",
         f"- 生成时间：{datetime.now().isoformat(timespec='seconds')}",
         f"- 样本岗位数：{len(records)}",

@@ -388,7 +388,7 @@ SECTION_PROMPTS = {
     },
     "project_taxonomy": {
         "title": "⑬ AI 项目全景分类与选型指南",
-        "template": """基于 {total_jobs} 个北京 AI 岗位数据，覆盖 {total_companies} 家公司的实际产品方向：
+        "template": """基于 {total_jobs} 个上海 AI 岗位数据，覆盖 {total_companies} 家公司的实际产品方向：
 
 六大项目类型岗位分布：
 {taxonomy_data}

@@ -261,14 +261,59 @@ class PlaywrightBossBrowser(BossBrowserBase):
                 continue
 
     def prompt_manual_login(self) -> None:
+        import time as _time
+        import os as _os
+        signal_file = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), ".login_ok")
         self.page.goto(self.base_url, wait_until="domcontentloaded")
         self.page.bring_to_front()
-        print("浏览器已打开 BOSS 首页。若未登录，请手动登录；若已登录，直接回车继续。")
-        input("登录确认后按回车继续采集：")
+        if _os.path.exists(signal_file):
+            _os.remove(signal_file)
+        print(f"浏览器已打开 BOSS 首页，请登录后执行：touch {signal_file}")
+        while True:
+            while not _os.path.exists(signal_file):
+                _time.sleep(1)
+            _os.remove(signal_file)
+            print("检测到登录信号，验证登录状态...")
+            # verify login: navigate to a search page and check we're not redirected to homepage
+            test_url = f"{self.base_url}/web/geek/job?query=AI+Agent&city=101020100&page=1"
+            try:
+                self.page.goto(test_url, wait_until="domcontentloaded", timeout=20000)
+            except Exception:
+                pass
+            _time.sleep(2)
+            current = self.page.url
+            if "/job" in current and "zhipin.com" in current and "login" not in current:
+                # check page has actual job cards, not homepage nav
+                has_jobs = self.page.evaluate(
+                    "() => document.querySelectorAll('a[href*=\"/job_detail/\"]').length > 0"
+                )
+                if has_jobs:
+                    print("登录验证成功，开始采集...")
+                    break
+            print(f"验证失败（当前URL: {current}），请确认已登录后重新执行：touch {signal_file}")
 
     def fetch_job_urls(self, *, keyword: str, city_code: str, page_index: int) -> list[str]:
         search_url = self.build_search_url(keyword=keyword, city_code=city_code, page_index=page_index)
-        self.page.goto(search_url, wait_until="networkidle")
+        for nav_attempt in range(3):
+            try:
+                self.page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+                break
+            except Exception as exc:
+                msg = str(exc)
+                if "interrupted by another navigation" in msg or "ERR_ABORTED" in msg:
+                    time.sleep(2 + nav_attempt * 2)
+                    try:
+                        self.page.wait_for_load_state("domcontentloaded", timeout=10000)
+                    except Exception:
+                        pass
+                    if nav_attempt < 2:
+                        continue
+                raise
+        # wait for BOSS security-check redirect to resolve
+        for _ in range(10):
+            if "_security_check" not in self.page.url:
+                break
+            time.sleep(1)
         self._random_wait()
         last_error: Exception | None = None
         hrefs: list[str] = []

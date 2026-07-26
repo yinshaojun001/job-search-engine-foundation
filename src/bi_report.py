@@ -316,7 +316,7 @@ def render_bi_html(bi: BIAnalysis) -> str:
 <body>
 <script id="external-insights" type="application/json">{external_insights_json}</script>
 <h1>🤖 AI / Agent 工程师 招聘市场 BI 报表</h1>
-<p class="subtitle">数据来源：BOSS 直聘 北京 · 生成时间：{now} · 技术栈 → 能力模型 → 行业应用 → 市场趋势</p>
+<p class="subtitle">数据来源：BOSS 直聘 上海 · 生成时间：{now} · 技术栈 → 能力模型 → 行业应用 → 市场趋势</p>
 
 <div class="kpi-row">
   <div class="kpi"><div class="val">{bi.total_jobs}</div><div class="lbl">分析岗位总数</div></div>

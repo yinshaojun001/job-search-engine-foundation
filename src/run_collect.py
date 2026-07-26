@@ -7,7 +7,7 @@ from pathlib import Path
 from .browser import CdpProxyBossBrowser, PlaywrightBossBrowser, PlaywrightCdpBrowser
 from .collector import BossCollector
 from .config import (
-    BEIJING_CITY_CODE,
+    SHANGHAI_CITY_CODE,
     DATA_PROCESSED_DIR,
     DATA_RAW_DIR,
     DEFAULT_BASE_URL,
@@ -29,7 +29,7 @@ SEEN_IDS_INDEX = DATA_RAW_DIR / "seen_ids.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Collect BOSS AI Agent jobs for Beijing.")
+    parser = argparse.ArgumentParser(description="Collect BOSS AI Agent jobs for Shanghai.")
     parser.add_argument("--keyword", action="append", dest="keywords", help="keyword to search; repeatable")
     parser.add_argument("--pages", type=int, default=DEFAULT_MAX_PAGES, help="max pages per keyword")
     parser.add_argument(
@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="max jobs to save for each keyword",
     )
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="BOSS base URL")
-    parser.add_argument("--city-code", default=BEIJING_CITY_CODE, help="BOSS city code, Beijing default")
+    parser.add_argument("--city-code", default=SHANGHAI_CITY_CODE, help="BOSS city code, Shanghai default")
     parser.add_argument(
         "--browser-mode",
         choices=["persistent", "cdp"],

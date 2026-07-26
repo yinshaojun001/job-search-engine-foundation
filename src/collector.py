@@ -6,7 +6,7 @@ from typing import Callable, Iterator
 
 from .artifacts import artifact_basename, write_json_artifact, write_text_artifact
 from .browser import PlaywrightBossBrowser
-from .config import BEIJING_CITY_NAME
+from .config import SHANGHAI_CITY_NAME
 from .schemas import CrawlError, RawJobRecord, extract_job_id
 
 
@@ -15,7 +15,7 @@ class BossCollector:
         self,
         browser: PlaywrightBossBrowser,
         *,
-        city_name: str = BEIJING_CITY_NAME,
+        city_name: str = SHANGHAI_CITY_NAME,
         city_code: str,
         artifact_dir: Path | None = None,
     ) -> None:

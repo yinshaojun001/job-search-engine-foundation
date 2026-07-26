@@ -2,6 +2,8 @@ from pathlib import Path
 
 BEIJING_CITY_NAME = "北京"
 BEIJING_CITY_CODE = "101010100"
+SHANGHAI_CITY_NAME = "上海"
+SHANGHAI_CITY_CODE = "101020100"
 DEFAULT_BASE_URL = "https://www.zhipin.com"
 DEFAULT_MAX_PAGES = 3
 DEFAULT_MAX_JOBS_PER_KEYWORD = 50
@@ -98,4 +100,4 @@ DAILY_REPORTS_DIR = REPORTS_DIR / "daily"
 RAW_JOBS_PATH = DATA_RAW_DIR / "jobs.jsonl"
 ERRORS_PATH = DATA_RAW_DIR / "errors.jsonl"
 PROCESSED_CSV_PATH = DATA_PROCESSED_DIR / "jobs.csv"
-REPORT_PATH = REPORTS_DIR / "aiagent_beijing_learning_report.md"
+REPORT_PATH = REPORTS_DIR / "aiagent_shanghai_learning_report.md"
