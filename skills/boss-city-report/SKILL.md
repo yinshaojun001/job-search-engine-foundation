@@ -100,11 +100,12 @@ XXX 检测到验证码页面 (signal: 验证)
 collect finished: batch=batch-20260726-232455 saved=300 ...
 ```
 
-然后运行分析：
+然后运行分析（用 `--input` 指定单批数据，避免混入历史数据）：
 
 ```bash
-BOSS_BATCH_DIR=data/raw/$(date +%Y-%m-%d)/batch-20260726-232455 \
-.venv/bin/python -m src.run_analyze
+BATCH=batch-20260726-232455   # 替换为实际 batch 名
+.venv/bin/python -m src.run_analyze \
+  --input data/raw/$(date +%Y-%m-%d)/${BATCH}/jobs.jsonl
 ```
 
 注意：分析过程会调用外部研究脚本（最多 10 个查询 × 180 秒 = 30 分钟），进程会先输出 Markdown 报告，再生成 HTML。这是正常现象，不是卡死。
