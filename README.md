@@ -1,3 +1,5 @@
+
+
 # bossJD
 
 一个本地可重复运行的 BOSS 北京 AI Agent 岗位采集与学习分析工具。
@@ -60,6 +62,8 @@ python3 -m src.run_collect
 ```bash
 python3 -m src.run_analyze
 ```
+
+分析指定 batch 时，可显式传入 `--input data/raw/<YYYY-MM-DD>/<batch-id>/jobs.jsonl`。
 
 输出：
 
